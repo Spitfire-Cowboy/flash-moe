@@ -33,6 +33,21 @@ python3 /Users/johnmalone/conductor/workspaces/flash-moe/validation-pass/scripts
   --weights-root /absolute/path/to/metal_infer
 ```
 
+Rebuild missing expert payloads on a fresh machine:
+
+```bash
+python3 /Users/johnmalone/conductor/workspaces/flash-moe/validation-pass/scripts/rebuild_assets.py \
+  --model-root /absolute/path/to/model
+```
+
+Also build 2-bit experts:
+
+```bash
+python3 /Users/johnmalone/conductor/workspaces/flash-moe/validation-pass/scripts/rebuild_assets.py \
+  --model-root /absolute/path/to/model \
+  --build-2bit
+```
+
 Run the deterministic prompt suite:
 
 ```bash
@@ -51,10 +66,35 @@ python3 /Users/johnmalone/conductor/workspaces/flash-moe/validation-pass/scripts
   - weights root: `/Users/johnmalone/Projects/third-party/flash-moe/metal_infer`
 - That bundle currently contains:
   - `model_weights.bin/json`, `tokenizer.bin`, `vocab.bin`
-  - only **`packed_experts/layer_00.bin`**
+  - initially only **`packed_experts/layer_00.bin`**
+  - `layer_01.bin` was successfully rebuilt locally as a proof-of-life receipt
   - no complete 2-bit expert pack
 
 That means the repo can be compiled here, but the machine cannot honestly reproduce the published end-to-end numbers yet.
+
+Observed rebuild receipt on May 21, 2026:
+
+- one 4-bit layer (`layer_01.bin`, 3.38 GiB) rebuilt in **2.3s**
+- measured write throughput: **~1.5 GiB/s**
+- verification passed for experts `0, 1, 255, 511`
+
+## New 64 GB Mac mini note
+
+The newer 64 GB rowan-den machine should help most in the **runtime validation** phase:
+
+- more unified memory available for the OS page cache
+- more headroom before memory pressure during long runs
+- likely better reproducibility for the “trust the OS” caching strategy
+
+It does **not** remove the need to rebuild or obtain the full expert payloads. Asset recreation is still primarily a disk-I/O and storage problem.
+
+## Storage requirement note
+
+Full 4-bit `packed_experts/` requires roughly:
+
+- **60 × 3.38 GiB ≈ 203 GiB** of free space
+
+So a machine may have enough RAM to run the validation well, but still fail the rebuild lane if the SSD does not have enough headroom.
 
 ## Guardrail added
 

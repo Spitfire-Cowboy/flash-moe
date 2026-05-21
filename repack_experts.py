@@ -11,11 +11,13 @@ Within each expert block, 9 components packed in fixed order:
   down_proj.weight,  down_proj.scales,  down_proj.biases
 
 Usage:
-    python repack_experts.py                    # repack all 60 layers
-    python repack_experts.py --layers 0-4       # repack layers 0-4
-    python repack_experts.py --layers 0,5,10    # repack specific layers
-    python repack_experts.py --dry-run           # verify without writing
-    python repack_experts.py --verify-only 0     # verify layer 0 against originals
+    python repack_experts.py                                # repack all 60 layers
+    python repack_experts.py --layers 0-4                  # repack layers 0-4
+    python repack_experts.py --layers 0,5,10               # repack specific layers
+    python repack_experts.py --dry-run                     # verify without writing
+    python repack_experts.py --verify-only 0               # verify layer 0 against originals
+    python repack_experts.py --model-path /abs/model/root  # override stale index path
+    python repack_experts.py --output /abs/output/dir      # override packed_experts dir
 """
 
 import argparse
@@ -215,6 +217,10 @@ def main():
     parser = argparse.ArgumentParser(description="Repack expert weights into contiguous per-layer binary files")
     parser.add_argument('--index', default='/Users/danielwoods/Workspace/ane-research/expert_index.json',
                         help='Path to expert_index.json')
+    parser.add_argument('--model-path', default=None,
+                        help='Override model_path embedded in expert_index.json')
+    parser.add_argument('--output', default=None,
+                        help='Output directory (default: MODEL_PATH/packed_experts)')
     parser.add_argument('--layers', default=None,
                         help='Layer spec: "all", "0-4", "0,5,10" (default: all)')
     parser.add_argument('--dry-run', action='store_true',
@@ -225,6 +231,8 @@ def main():
 
     print("Loading expert index...")
     expert_reads, model_path = load_index(args.index)
+    if args.model_path:
+        model_path = args.model_path
     print(f"Model path: {model_path}")
     print(f"Layers in index: {len(expert_reads)}")
 
@@ -233,7 +241,7 @@ def main():
         print("ABORTING: component size mismatch")
         sys.exit(1)
 
-    output_dir = os.path.join(model_path, "packed_experts")
+    output_dir = args.output or os.path.join(model_path, "packed_experts")
     os.makedirs(output_dir, exist_ok=True)
     print(f"Output directory: {output_dir}")
 
