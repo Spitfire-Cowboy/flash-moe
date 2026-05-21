@@ -1,0 +1,19 @@
+{
+  "prompts": [
+    {
+      "label": "prose",
+      "prompt": "Explain quantum computing in two short sentences.",
+      "tokens": 24
+    },
+    {
+      "label": "json",
+      "prompt": "Return exactly this JSON and nothing else: {\"name\":\"tea\",\"ok\":true}",
+      "tokens": 24
+    },
+    {
+      "label": "tool_call_shape",
+      "prompt": "Return exactly this XML-tagged tool call and nothing else: <tool_call>{\"name\":\"bash\",\"arguments\":{\"command\":\"echo hi\"}}</tool_call>",
+      "tokens": 32
+    }
+  ]
+}

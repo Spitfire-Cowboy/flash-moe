@@ -6513,6 +6513,7 @@ static void print_usage(const char *prog) {
     printf("  --freq               Enable expert frequency tracking + analysis\n");
     printf("  --cache-telemetry    Report cold vs eviction misses and reuse distance\n");
     printf("  --2bit               Use 2-bit quantized experts (packed_experts_2bit/)\n");
+    printf("  --allow-partial-experts  Allow inference with missing expert layer files (debug only)\n");
     printf("  --gpu-linear         Alias for the fused GPU delta-net path (default)\n");
     printf("  --predict            Enable temporal expert prediction (prefetch during CMD1_wait)\n");
     printf("  --collect-routing F  Log routing data to binary file F (for predictor training)\n");
@@ -6534,6 +6535,7 @@ int main(int argc, char **argv) {
         int cache_entries = 0;  // default 0: trust OS page cache (38% faster than Metal LRU)
         int malloc_cache_entries = 0;  // 0 = disabled (override with --malloc-cache)
         int serve_port = 0;  // 0 = disabled, >0 = HTTP serve mode
+        int allow_partial_experts = 0;
 
         static struct option long_options[] = {
             {"model",         required_argument, 0, 'm'},
@@ -6552,6 +6554,7 @@ int main(int argc, char **argv) {
             {"freq",          no_argument,       0, 'F'},
             {"cache-telemetry", no_argument,     0, 'E'},
             {"2bit",          no_argument,       0, '2'},
+            {"allow-partial-experts", no_argument, 0, 'A'},
             {"gpu-linear",    no_argument,       0, 'G'},
             {"think-budget",  required_argument, 0, 'B'},
             {"serve",         required_argument, 0, 'R'},
@@ -6562,7 +6565,7 @@ int main(int argc, char **argv) {
         };
 
         int c;
-        while ((c = getopt_long(argc, argv, "m:w:j:v:p:P:t:k:C:M:R:B:LSTFE2Gh", long_options, NULL)) != -1) {
+        while ((c = getopt_long(argc, argv, "m:w:j:v:p:P:t:k:C:M:R:B:ALSTFE2Gh", long_options, NULL)) != -1) {
             switch (c) {
                 case 'm': model_path = optarg; break;
                 case 'w': weights_path = optarg; break;
@@ -6580,6 +6583,7 @@ int main(int argc, char **argv) {
                 case 'F': g_freq_tracking = 1; break;
                 case 'E': g_cache_telemetry_enabled = 1; break;
                 case '2': g_use_2bit = 1; break;
+                case 'A': allow_partial_experts = 1; break;
                 case 'G': gpu_linear_attn_enabled = 1; break;
                 case 'D': g_pred_enabled = 1; break;
                 case 'Z':
@@ -6778,6 +6782,21 @@ int main(int argc, char **argv) {
             }
         }
         printf("[experts] %d/%d packed layer files available (mmap'd)\n", expert_layers_available, NUM_LAYERS);
+        if (expert_layers_available != NUM_LAYERS) {
+            const char *expert_dir = g_use_2bit ? "packed_experts_2bit" : "packed_experts";
+            if (!allow_partial_experts) {
+                fprintf(stderr,
+                        "ERROR: found %d/%d expert layer files under %s/%s.\n"
+                        "This checkout cannot reproduce end-to-end results with incomplete expert payloads.\n"
+                        "Pass --allow-partial-experts only for debugging intentionally partial setups.\n",
+                        expert_layers_available, NUM_LAYERS, model_path, expert_dir);
+                return 1;
+            }
+            fprintf(stderr,
+                    "WARNING: continuing with only %d/%d expert layer files under %s/%s.\n"
+                    "Outputs and timings will not be representative.\n",
+                    expert_layers_available, NUM_LAYERS, model_path, expert_dir);
+        }
 
         // ---- LZ4 compressed experts: auto-detect and load ----
         {
